@@ -1,0 +1,222 @@
+--// SIMPLE NEON ADMIN PANEL (LOCAL SCRIPT)
+--// Put in StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+
+local lp = Players.LocalPlayer
+local char = lp.Character or lp.CharacterAdded:Wait()
+local hrp = char:WaitForChild("HumanoidRootPart")
+local hum = char:WaitForChild("Humanoid")
+
+--// UI
+local gui = Instance.new("ScreenGui", game.CoreGui)
+gui.Name = "AdminPanel"
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0, 320, 0, 420)
+main.Position = UDim2.new(0.05, 0, 0.2, 0)
+main.BackgroundColor3 = Color3.fromRGB(20,20,30)
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+
+local corner = Instance.new("UICorner", main)
+corner.CornerRadius = UDim.new(0, 12)
+
+local title = Instance.new("TextLabel", main)
+title.Size = UDim2.new(1,0,0,40)
+title.BackgroundTransparency = 1
+title.Text = "NEON ADMIN PANEL"
+title.TextColor3 = Color3.fromRGB(0,255,255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+
+local scroll = Instance.new("ScrollingFrame", main)
+scroll.Size = UDim2.new(1,-10,1,-50)
+scroll.Position = UDim2.new(0,5,0,45)
+scroll.CanvasSize = UDim2.new(0,0,0,600)
+scroll.ScrollBarThickness = 4
+scroll.BackgroundTransparency = 1
+
+local layout = Instance.new("UIListLayout", scroll)
+layout.Padding = UDim.new(0,6)
+
+--// Utility button creator
+local function createButton(name, callback)
+    local b = Instance.new("TextButton", scroll)
+    b.Size = UDim2.new(1, -10, 0, 35)
+    b.BackgroundColor3 = Color3.fromRGB(30,30,45)
+    b.Text = name
+    b.TextColor3 = Color3.fromRGB(255,255,255)
+    b.Font = Enum.Font.Gotham
+    b.TextSize = 14
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0,8)
+
+    b.MouseButton1Click:Connect(callback)
+    return b
+end
+
+--// STATES
+local fly = false
+local noclip = false
+local esp = false
+local fullbright = false
+local spectating = false
+local selectedPlayer = nil
+
+--// SPEED / JUMP
+createButton("Speed + (20)", function()
+    hum.WalkSpeed = hum.WalkSpeed + 20
+end)
+
+createButton("Reset Speed", function()
+    hum.WalkSpeed = 16
+end)
+
+createButton("Jump + (20)", function()
+    hum.JumpPower = hum.JumpPower + 20
+end)
+
+createButton("Reset Jump", function()
+    hum.JumpPower = 50
+end)
+
+--// FLY
+createButton("Toggle Fly", function()
+    fly = not fly
+
+    local bv = Instance.new("BodyVelocity")
+    bv.MaxForce = Vector3.new(999999,999999,999999)
+    bv.Velocity = Vector3.zero
+    bv.Name = "FlyForce"
+    bv.Parent = hrp
+
+    if not fly then
+        if hrp:FindFirstChild("FlyForce") then
+            hrp.FlyForce:Destroy()
+        end
+    end
+
+    RunService.RenderStepped:Connect(function()
+        if fly and hrp:FindFirstChild("FlyForce") then
+            local cam = workspace.CurrentCamera
+            local dir = Vector3.zero
+
+            if UIS:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
+            if UIS:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
+            if UIS:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0,1,0) end
+            if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then dir -= Vector3.new(0,1,0) end
+
+            hrp.FlyForce.Velocity = dir * 60
+        end
+    end)
+end)
+
+--// NOCLIP
+createButton("Toggle Noclip", function()
+    noclip = not noclip
+
+    RunService.Stepped:Connect(function()
+        if noclip and char then
+            for _,v in pairs(char:GetDescendants()) do
+                if v:IsA("BasePart") then
+                    v.CanCollide = false
+                end
+            end
+        end
+    end)
+end)
+
+--// ESP
+createButton("Toggle ESP", function()
+    esp = not esp
+
+    for _,p in pairs(Players:GetPlayers()) do
+        if p ~= lp and p.Character then
+            local h = p.Character:FindFirstChild("HumanoidRootPart")
+            if h then
+                if esp then
+                    local hl = Instance.new("Highlight")
+                    hl.Name = "ESP"
+                    hl.FillColor = Color3.fromRGB(0,255,255)
+                    hl.OutlineColor = Color3.fromRGB(255,255,255)
+                    hl.Parent = p.Character
+                else
+                    if p.Character:FindFirstChild("ESP") then
+                        p.Character.ESP:Destroy()
+                    end
+                end
+            end
+        end
+    end
+end)
+
+--// FULLBRIGHT
+createButton("Toggle FullBright", function()
+    fullbright = not fullbright
+
+    if fullbright then
+        Lighting.Brightness = 2
+        Lighting.ClockTime = 12
+        Lighting.FogEnd = 100000
+    else
+        Lighting.Brightness = 1
+        Lighting.ClockTime = 14
+        Lighting.FogEnd = 1000
+    end
+end)
+
+--// PLAYER SELECTOR
+createButton("Refresh Players", function()
+    for _,v in pairs(scroll:GetChildren()) do
+        if v:IsA("TextButton") and v.Name == "PBTN" then
+            v:Destroy()
+        end
+    end
+
+    for _,p in pairs(Players:GetPlayers()) do
+        if p ~= lp then
+            local b = Instance.new("TextButton", scroll)
+            b.Name = "PBTN"
+            b.Size = UDim2.new(1,-10,0,30)
+            b.Text = "Select: "..p.Name
+            b.BackgroundColor3 = Color3.fromRGB(40,40,60)
+            b.TextColor3 = Color3.fromRGB(255,255,255)
+            Instance.new("UICorner", b).CornerRadius = UDim.new(0,6)
+
+            b.MouseButton1Click:Connect(function()
+                selectedPlayer = p
+            end)
+        end
+    end
+end)
+
+--// TELEPORT TO PLAYER
+createButton("Teleport to Selected", function()
+    if selectedPlayer and selectedPlayer.Character then
+        hrp.CFrame = selectedPlayer.Character.HumanoidRootPart.CFrame + Vector3.new(0,3,0)
+    end
+end)
+
+--// SPECTATE
+createButton("Spectate Selected", function()
+    if selectedPlayer and selectedPlayer.Character then
+        workspace.CurrentCamera.CameraSubject = selectedPlayer.Character:FindFirstChild("Humanoid")
+    end
+end)
+
+createButton("Stop Spectate", function()
+    workspace.CurrentCamera.CameraSubject = hum
+end)
+
+--// INFINITE JUMP
+UIS.JumpRequest:Connect(function()
+    if hum then
+        hum:ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end) 
